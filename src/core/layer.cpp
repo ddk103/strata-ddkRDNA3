@@ -1084,6 +1084,27 @@ static void st_end(int64_t layer, int slot, void* stream) {
     if (g_st.on && layer < 64) cudaEventRecord(g_st.b[layer][slot], (cudaStream_t) stream);
 }
 
+// Local measurement aid (STRATA_KSTAGE): the same event pairs as stage_timing_report, printed without a
+// reset so a running server can be sampled while it serves.
+void stage_timing_dump(const char* tag) {
+    if (!g_st.on) return;
+    cudaDeviceSynchronize();
+    double tot[STAGE_SLOTS] = {};
+    for (int s = 0; s < g_st.nslots; ++s) {
+        for (int64_t l = 0; l < 64; ++l) {
+            float ms = 0.0f;
+            if (cudaEventElapsedTime(&ms, g_st.a[l][s], g_st.b[l][s]) == cudaSuccess) tot[s] += (double) ms;
+        }
+    }
+    std::fprintf(stderr, "strata kstage [%s]:", tag);
+    for (int s = 0; s < g_st.nslots; ++s) {
+        if (tot[s] <= 0.0) continue;
+        std::fprintf(stderr, " %s=%.2f", g_st.names[s] ? g_st.names[s] : "?", tot[s] / (double) 48);
+    }
+    std::fprintf(stderr, " (ms/layer)\n");
+    std::fflush(stderr);
+}
+
 void stage_timing_report(int64_t n_layers) {
     if (!g_st.on) return;
     cudaDeviceSynchronize();

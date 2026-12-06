@@ -352,6 +352,10 @@ void stage_timing_report(int64_t n_layers);
 /// legal and is not captured, which is what lets the captured path's 1.047 ms/layer be split into the two
 /// graphs' execution and the gap the host spends between them.  Slots 16 and 17 are reserved for it; slots
 /// 0-15 are the in-layer marks and are only meaningful with `--no-capture`.
+/// Prints the per-slot milliseconds accumulated since the previous call (the same event pairs as
+/// `stage_timing_report`, but without the reset a fresh enable would do).  Local measurement aid:
+/// call it from the decode loop when STRATA_KSTAGE=1.
+void stage_timing_dump(const char* tag);
 void stage_mark_begin(int64_t layer, int slot, void* stream);
 void stage_mark_end(int64_t layer, int slot, void* stream);
 

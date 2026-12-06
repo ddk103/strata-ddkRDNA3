@@ -94,6 +94,8 @@
 #include "strata/spec/draft_policy.hpp"
 #include "strata/spec/draft_source.hpp"
 #include "strata/spec/suffix_drafter.hpp"
+#include "strata/program/qwen_forms.hpp"
+#include "strata/program/tokenizer.hpp"
 #include "strata/spec/spec_start.hpp"
 #include "strata/program/batch_groups.hpp"
 #include "strata/kernels/cvec.hpp"
@@ -11858,6 +11860,41 @@ int engine_main(int argc, char** argv) {
         // 0.1.44: the reader is detached and may sit in read(2) past QUIT (the server writes more, or closes stdin, while
         // main returns and the process exits), so what it touches is shared with it, never main's locals: a line or
         // EOF after QUIT used to lock a destroyed mutex (undefined behaviour; an abort on macOS).
+        // GENT requests: the engine tokenizes the prompt itself (the byte-level BPE port of basalt's tokenizer, whose
+        // tables the pack carries under tokenizer/).  Loaded once here; without the tables GENT is refused and the GEN
+        // path is unchanged.
+        std::unique_ptr<strata::program::Tokenizer> tok_text;
+        {
+            auto slurp = [](const std::string& p, std::string& out) {
+                std::FILE* f = std::fopen(p.c_str(), "rb");
+                if (!f) return false;
+                std::fseek(f, 0, SEEK_END);
+                const long n = std::ftell(f);
+                std::fseek(f, 0, SEEK_SET);
+                out.resize((size_t) (n > 0 ? n : 0));
+                const size_t got = n > 0 ? std::fread(&out[0], 1, (size_t) n, f) : 0;
+                std::fclose(f);
+                return got == (size_t) n;
+            };
+            const std::string dir = o.pack + "/tokenizer";
+            std::string vocab, merges, types, terr;
+            if (slurp(dir + "/vocab.json", vocab) && slurp(dir + "/merges.txt", merges) &&
+                slurp(dir + "/token_type.json", types)) {
+                auto t = std::make_unique<strata::program::Tokenizer>();
+                t->set_pretokenize(strata::program::tokenizer::pretok_qwen35);
+                if (t->load(vocab, merges, types, terr)) {
+                    tok_text = std::move(t);
+                    if (std::getenv("STRATA_TRACE"))
+                        std::fprintf(stderr, "strata serve: tokenizer loaded, %zu tokens (GENT available)\n",
+                                     tok_text->vocab_size());
+                } else {
+                    std::fprintf(stderr, "strata serve: the pack's tokenizer did not load: %s (GENT unavailable)\n",
+                                 terr.c_str());
+                }
+            } else {
+                std::fprintf(stderr, "strata serve: no tokenizer tables under %s (GENT unavailable)\n", dir.c_str());
+            }
+        }
         struct StdinShared {
             std::atomic<bool> stop_req{false};
             std::mutex mu;
@@ -12934,6 +12971,45 @@ int engine_main(int argc, char** argv) {
                                  (int) std::count_if(pg.begin(), pg.end(), [](const PGroup& G) { return G.inflight; }));
                 continue;
             }
+            // TOK <hex>: how many ids this text tokenizes to, read or not.  The server's context fitting and
+            // max_tokens arithmetic need the count before a request; with it the prompt itself can travel as text
+            // (GENT) and the server never has to tokenize.  Between requests, like VRAM.
+            if (line.rfind("TOK ", 0) == 0) {
+                if (!tok_text) {
+                    std::printf("ERR TOK: this engine loaded no tokenizer tables\n");
+                    std::fflush(stdout);
+                    continue;
+                }
+                const std::string hex = line.substr(4);
+                std::string text;
+                bool ok_hex = hex.size() % 2 == 0;
+                const auto nib = [](char c) -> int {
+                    if (c >= '0' && c <= '9') return c - '0';
+                    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                    return -1;
+                };
+                for (size_t i = 0; ok_hex && i < hex.size(); i += 2) {
+                    const int hi = nib(hex[i]), lo = nib(hex[i + 1]);
+                    if (hi < 0 || lo < 0) { ok_hex = false; break; }
+                    text += (char) ((hi << 4) | lo);
+                }
+                if (!ok_hex) {
+                    std::printf("ERR TOK: the text is not hex\n");
+                    std::fflush(stdout);
+                    continue;
+                }
+                std::vector<int32_t> tids;
+                std::string terr;
+                if (!tok_text->encode(text, true, {}, tids, terr)) {
+                    std::printf("ERR TOK: %s\n", terr.c_str());
+                    std::fflush(stdout);
+                    continue;
+                }
+                std::printf("TOKCOUNT %zu\n", tids.size());
+                std::fflush(stdout);
+                continue;
+            }
             if (line.rfind("VRAM", 0) == 0) {   // #533 (above): between requests, not a request
                 std::string verr;
                 if (batch_on()) verr = "VRAM: not while batch slots are decoding";
@@ -13235,6 +13311,82 @@ int engine_main(int argc, char** argv) {
                 }
                 std::fflush(stdout);
                 continue;
+            }
+            // GENT <max_new> [keys...] <hex>: the prompt as UTF-8 text in hex, tokenized here and handed to the GEN
+            // path below as the ids it produced.  Keys (temperature=, top_p=, ...) pass through untouched.
+            if (line.rfind("GENT ", 0) == 0) {
+                if (!tok_text) {
+                    std::printf("ERR GENT: this engine loaded no tokenizer tables\n");
+                    std::fflush(stdout);
+                    continue;
+                }
+                const size_t sp = line.rfind(' ');
+                if (sp == std::string::npos || sp < 6) {
+                    std::printf("ERR GENT: no text after max_new\n");
+                    std::fflush(stdout);
+                    continue;
+                }
+                const std::string hex = line.substr(sp + 1);
+                std::string text;
+                bool ok_hex = hex.size() % 2 == 0;
+                const auto nib = [](char c) -> int {
+                    if (c >= '0' && c <= '9') return c - '0';
+                    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                    return -1;
+                };
+                for (size_t i = 0; ok_hex && i < hex.size(); i += 2) {
+                    const int hi = nib(hex[i]), lo = nib(hex[i + 1]);
+                    if (hi < 0 || lo < 0) { ok_hex = false; break; }
+                    text += (char) ((hi << 4) | lo);
+                }
+                if (!ok_hex) {
+                    std::printf("ERR GENT: the text is not hex\n");
+                    std::fflush(stdout);
+                    continue;
+                }
+                std::vector<int32_t> tids;
+                std::string terr;
+                if (!tok_text->encode(text, true, {}, tids, terr)) {
+                    std::printf("ERR GENT: %s\n", terr.c_str());
+                    std::fflush(stdout);
+                    continue;
+                }
+                // skip=N: the first N ids are the part of the conversation the engine already holds (the server's
+                // prompt cache), so only what follows is read.  expect=N: refuse the request unless the text
+                // tokenizes to exactly N ids, which lets a caller fall back to ids when the tables disagree.
+                std::string tail = line.substr(5, sp - 5);
+                int64_t skip_n = 0, expect_n = -1;
+                {
+                    for (const char* key_name : {"skip=", "expect="}) {
+                        const size_t at = tail.find(key_name);
+                        if (at == std::string::npos) continue;
+                        const int64_t v = std::atoll(tail.c_str() + at + std::strlen(key_name));
+                        if (key_name[0] == 's') skip_n = v; else expect_n = v;
+                        size_t end = tail.find(' ', at);
+                        if (end == std::string::npos) end = tail.size();
+                        tail.erase(at, end - at);
+                    }
+                    while (!tail.empty() && tail.back() == ' ') tail.pop_back();
+                    if (!tail.empty() && tail.front() == ' ') tail.erase(0, 1);
+                    if (skip_n < 0) skip_n = 0;
+                    if (skip_n > (int64_t) tids.size()) skip_n = (int64_t) tids.size();
+                }
+                if (expect_n >= 0 && (int64_t) tids.size() != expect_n) {
+                    std::printf("ERR GENT: the text tokenizes to %lld ids, not %lld\n", (long long) tids.size(),
+                                (long long) expect_n);
+                    std::fflush(stdout);
+                    continue;
+                }
+                std::string gl = "GEN " + tail + " ";
+                for (size_t i = (size_t) skip_n; i < tids.size(); ++i) {
+                    if (i > (size_t) skip_n) gl += ',';
+                    gl += std::to_string((int) tids[i]);
+                }
+                if (std::getenv("STRATA_TRACE"))
+                    std::fprintf(stderr, "strata trace: GENT %zu bytes -> %zu ids (skip %lld)\n", text.size(), tids.size(),
+                                 (long long) skip_n);
+                line = std::move(gl);
             }
             const bool geni = line.rfind("GENI ", 0) == 0;
             if (!geni && line.rfind("GEN ", 0) != 0) {
@@ -15475,8 +15627,12 @@ int engine_main(int argc, char** argv) {
             std::vector<int32_t> sbuf((size_t) S, 0);
             const bool sfx_on = o.suffix_draft > 0 || o.lookup_chain > 0;
             if (sfx_on) {
-                sfx.reset();
-                for (int64_t t : ids) sfx.append((int32_t) t);
+                // Port of basalt #715: sync() extends the index when the conversation only grew, so a later turn
+                // pays for its new tokens instead of re-indexing the whole history.
+                std::vector<int32_t> sync_ids;
+                sync_ids.reserve(ids.size());
+                for (int64_t t : ids) sync_ids.push_back((int32_t) t);
+                sfx.sync(sync_ids.data(), sync_ids.size());
             }
             if (o.lookup_chain > 0) {
                 extra_sources_reset();
@@ -16054,6 +16210,8 @@ int engine_main(int argc, char** argv) {
                     ++rounds;
                     if (drive.d.fs) drive.d.fs->completed.fetch_add(1, std::memory_order_release);
                     ++dec_windows;
+                    if ((dec_windows % 100) == 0 && std::getenv("STRATA_KSTAGE") != nullptr)
+                        strata::core::stage_timing_dump("decode");
                     dec_T += A.T;
                     const bool nf = nonfinite_hit(V1(A), "decode");   // #879: none of its tokens goes out
                     bool eos = false;

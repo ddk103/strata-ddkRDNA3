@@ -1,4 +1,4 @@
-# Strata Engine - top-level build (P1.S1).
+﻿# Strata Engine - top-level build (P1.S1).
 #
 # Targets (phase-1 膫鈥毭偮1.S1): `strata_artifact` (no CUDA dependency), `tests`.  `strata_plan` and the C++
 # `strata-pack` are added when their sources exist - a target with no sources would make the build graph
@@ -790,10 +790,20 @@ endif()
     endforeach()
   endif()
 
-  add_executable(strata src/program/generate.cpp src/core/sdma_copy.cpp)
+  # The C++ tokenizer (port of basalt's byte-level BPE): GENT requests are tokenized in the engine, and
+# strata-tokenize checks the ids against tools/strata_tokenizer.py.
+add_library(strata_tokenizer STATIC
+  src/program/tokenizer/bpe.cpp
+  src/program/tokenizer/pretok_qwen35.cpp
+  src/program/tokenizer/unicode_flags.cpp)
+target_include_directories(strata_tokenizer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+                                   PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/program/tokenizer)
+add_executable(strata-tokenize tools/strata_tokenize.cpp)
+target_link_libraries(strata-tokenize PRIVATE strata_tokenizer)
+add_executable(strata src/program/generate.cpp src/core/sdma_copy.cpp)
   strata_utf8_manifest(strata)
   target_include_directories(strata PRIVATE ${_strata_gpu_include_directories})
-  target_link_libraries(strata PRIVATE strata_engine strata_grammar strata_prefill strata_spec ${_strata_gpu_runtime_target})
+  target_link_libraries(strata PRIVATE strata_engine strata_grammar strata_prefill strata_spec strata_tokenizer ${_strata_gpu_runtime_target})
   if(STRATA_ENABLE_HIP AND NOT WIN32)
     # [claude] src/core/sdma_copy.cpp: a long prompt's refill copies on the SDMA engine through HSA (STRATA_REFILL_SDMA=1)
     # [claude] 11-02: also look in the HIP compiler's ROCm root / ROCM_PATH - the README's manual build sets no
@@ -2140,6 +2150,41 @@ if(STRATA_NATIVE_EXPERTS)
       target_include_directories(strata_mmq BEFORE PRIVATE ${_strata_tq_overlay_dir} ${_strata_tq_overlay_dir}/include)
     endif()
     target_compile_definitions(strata_mmq PRIVATE GGML_USE_HIP=1)
+    # [local] STRATA_MMQ_TAB on HIP: the same fingerprint gate as the CUDA branch, so a llama.cpp tree with
+    # another scheduler still turns the feature off instead of failing the build.
+    if(STRATA_MMQ_TAB AND NOT STRATA_HIP_GFX906)
+      set(_strata_mmq_tab_known_hip 36e4dc716c504470ec09cc0852d29a6ac5eace257f6e5e72db3805ca4f043eb0)
+      set(_strata_mmq_tab_hash_hip "")
+      if(EXISTS ${_strata_mmq}/mmq.cuh)
+        file(READ ${_strata_mmq}/mmq.cuh _strata_mmq_src_hip)
+        string(REPLACE "\r\n" "\n" _strata_mmq_src_hip "${_strata_mmq_src_hip}")
+        string(FIND "${_strata_mmq_src_hip}" "static __device__ __forceinline__ void mul_mat_q_process_tile" _strata_tab_a_hip)
+        string(FIND "${_strata_mmq_src_hip}" "#define DECL_MMQ_CASE" _strata_tab_b_hip)
+        if(_strata_tab_a_hip GREATER -1 AND _strata_tab_b_hip GREATER _strata_tab_a_hip)
+          math(EXPR _strata_tab_len_hip "${_strata_tab_b_hip} - ${_strata_tab_a_hip}")
+          string(SUBSTRING "${_strata_mmq_src_hip}" ${_strata_tab_a_hip} ${_strata_tab_len_hip} _strata_tab_region_hip)
+          string(SHA256 _strata_mmq_tab_hash_hip "${_strata_tab_region_hip}")
+        endif()
+        unset(_strata_mmq_src_hip)
+        unset(_strata_tab_region_hip)
+      endif()
+      if(_strata_mmq_tab_hash_hip AND _strata_mmq_tab_hash_hip IN_LIST _strata_mmq_tab_known_hip)
+        set(_strata_tab_cuh ${CMAKE_CURRENT_SOURCE_DIR}/src/prefill/moe_mmq_tab.cuh)
+        set(_strata_mmq_tab_types_hip q2_0 iq2_xxs iq2_xs iq2_s iq3_xxs iq3_s iq4_nl iq4_xs q8_0 q5_0)
+        set(_strata_tab_srcs_hip "")
+        foreach(_t IN LISTS _strata_mmq_tab_types_hip)
+          string(TOUPPER ${_t} _strata_tab_T)
+          configure_file(src/prefill/mmq_tab_instance.cu.in ${CMAKE_BINARY_DIR}/mmq_tab/mmq-tab-${_t}.cu @ONLY)
+          list(APPEND _strata_tab_srcs_hip ${CMAKE_BINARY_DIR}/mmq_tab/mmq-tab-${_t}.cu)
+        endforeach()
+        set_source_files_properties(${_strata_tab_srcs_hip} PROPERTIES LANGUAGE HIP)
+        target_sources(strata_mmq PRIVATE ${_strata_tab_srcs_hip})
+        target_compile_definitions(strata_mmq PRIVATE STRATA_MMQ_TAB=1)
+        message(STATUS "[local] STRATA_MMQ_TAB on for HIP: ${_strata_mmq_tab_types_hip}")
+      else()
+        message(STATUS "[local] STRATA_MMQ_TAB off for HIP: mmq.cuh differs (${_strata_mmq_tab_hash_hip})")
+      endif()
+    endif()
     if(STRATA_MMQ_KQUANTS)
       target_compile_definitions(strata_mmq PRIVATE STRATA_MMQ_KQUANTS=1)
       add_executable(hip_prefill_swiglu_quant_test tests/hip/prefill_swiglu_quant.cpp)

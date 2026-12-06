@@ -1425,6 +1425,13 @@ const MmqPlan& mmq_plan() {
         p.fallback = !on || layers <= 0;
         for (int64_t l = 0; on && l < layers; ++l) {
             const int gt = lay.native ? lay.fmt[(size_t) l].gu_type : 42, dt = lay.native ? lay.fmt[(size_t) l].d_type : 42;
+            if (std::getenv("STRATA_MMQ_DEBUG") != nullptr && l < 3) {
+                std::fprintf(stderr, "strata mmq types: layer %lld gu_type=%d d_type=%d fits(gu,1280)=%d fits(d,%d)=%d "
+                                     "gu_bytes=%zu d_bytes=%zu feed_forward=%lld\n",
+                             (long long) l, gt, dt, (int) mmq::fits(gt, 1280), (int) N, (int) mmq::fits(dt, N),
+                             (size_t) mmq::matrix_bytes(gt, 1280, N), (size_t) mmq::matrix_bytes(dt, N, 640),
+                             (long long) 0);
+            }
             // #420: a tile on every GPU for these shapes (gate+up: 1280 rows, down: N rows), else the FP16 path
             if (!mmq::fits(gt, 1280) || !mmq::fits(dt, N)) {
                 // pf_wmma: a format dq_dispatch takes (IQ1_M, an IQ4_NL down) rides the MMQ grouping, computed by the WMMA tiles only
@@ -1457,6 +1464,17 @@ const MmqPlan& mmq_plan() {
                 if (!p.layer[(size_t) l]) continue;
                 const auto& f = lay.fmt[(size_t) l];
                 const int gt = f.gu_type, dt = f.d_type;
+                if (std::getenv("STRATA_MMQ_DEBUG") != nullptr && l < 3) {
+                    std::fprintf(stderr,
+                                 "strata mmq debug: layer %lld gt=%d dt=%d tab_fits(gu)=%d tab_fits(d)=%d "
+                                 "overread(gu,N)=%zu overread(d,640)=%zu up_off=%zu want_gu2=%zu down_off=%zu "
+                                 "want_2up=%zu bytes=%zu want_d=%zu\n",
+                                 (long long) l, gt, dt, (int) mmq::tab_fits(gt, 1280), (int) mmq::tab_fits(dt, N),
+                                 mmq::overread_bytes(gt, N), mmq::overread_bytes(dt, 640),
+                                 (size_t) f.up_off, (size_t) (mmq::matrix_bytes(gt, 1280, N) / 2),
+                                 (size_t) f.down_off, (size_t) (2 * f.up_off), (size_t) f.bytes,
+                                 (size_t) mmq::matrix_bytes(dt, N, 640));
+                }
                 if (!mmq::tab_fits(gt, 1280) || !mmq::tab_fits(dt, N)) continue;
                 if (mmq::overread_bytes(gt, N) != 0 || mmq::overread_bytes(dt, 640) > mmq::kSlotGuard) continue;
                 if (f.up_off != mmq::matrix_bytes(gt, 1280, N) / 2 || f.down_off != 2 * f.up_off) continue;
