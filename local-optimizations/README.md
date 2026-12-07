@@ -1,4 +1,4 @@
-# Local RDNA3 (gfx1100) optimizations — 2026-12-05
+# Local RDNA3 (gfx1100) optimizations — last updated 2026-12-08
 
 These are the only source changes this tree carries on top of upstream `3921ccc`. All of them sit behind an
 existing build option or a new environment variable, so an unmodified build behaves exactly as before.
@@ -150,7 +150,7 @@ Measured here on the V31 pack, short prompt, 4 runs each:
 second run of a pair unrepresentative). The switch changes no arithmetic, so no quality check beyond the usual
 `17*23+91 = 482` sanity answer was needed.
 
-## Follow-up (2026-12-08): drive the display from the iGPU (+9 % decode)
+## 2026-12-08 · drive the display from the iGPU (+9 % decode)
 
 The 7900 XTX was also driving the monitor. Moving the HDMI cable to the motherboard port (the
 Ryzen 7 9700X's `gfx1036` iGPU), with `iGPU Multi-Monitor` enabled in the BIOS, leaves the
@@ -166,4 +166,4 @@ No configuration changed; the WDDM reserve line stays at `23748 of 24560 MiB` be
 reserve is the OS, not the display. Details, the device-order caveat and the GameViewer A/B
 (102.1 vs 104.6 tok/s, inside the spread) are in [IGPU-DISPLAY.md](IGPU-DISPLAY.md).
 
-**If the CPU has integrated graphics, use it for the display.**
+**If the CPU has integrated graphics, use it for the display.** Keep `--vram-reserve-mib 2048` afterwards: the 1,831 MiB it leaves free does not convert into speed when handed to the expert cache (swept 2048/1024/512 on 2026-12-08 — 107.9 / 106.8 / 102.6 tok/s).
