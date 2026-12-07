@@ -149,3 +149,21 @@ Measured here on the V31 pack, short prompt, 4 runs each:
 +3.9 % and a visibly tighter spread. A 32K-context A/B was inconclusive (conversation-cache reuse makes the
 second run of a pair unrepresentative). The switch changes no arithmetic, so no quality check beyond the usual
 `17*23+91 = 482` sanity answer was needed.
+
+## Follow-up (2026-12-08): drive the display from the iGPU (+9 % decode)
+
+The 7900 XTX was also driving the monitor. Moving the HDMI cable to the motherboard port (the
+Ryzen 7 9700X's `gfx1036` iGPU), with `iGPU Multi-Monitor` enabled in the BIOS, leaves the
+discrete card to compute only:
+
+| | display on the 7900 XTX | display on the iGPU |
+|---|---:|---:|
+| free VRAM after load | 1,673–1,684 MiB | 1,831 MiB |
+| expert cache slots (V31) | 6,125 | 6,490 |
+| decode, V31, median of 5 | 92.6 tok/s | 101.1 tok/s (best 110.0) |
+
+No configuration changed; the WDDM reserve line stays at `23748 of 24560 MiB` because that
+reserve is the OS, not the display. Details, the device-order caveat and the GameViewer A/B
+(102.1 vs 104.6 tok/s, inside the spread) are in [IGPU-DISPLAY.md](IGPU-DISPLAY.md).
+
+**If the CPU has integrated graphics, use it for the display.**
