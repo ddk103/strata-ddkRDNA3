@@ -1,0 +1,62 @@
+{
+  "port": 8092,
+  "max_queue": 3,
+  "queue_timeout": 270,
+  "cwd": "E:\\Strata\\build-new-q4",
+  "model_name": "Qwen4-35B-A3B-Q4KM",
+  "exe": "E:\\Strata\\build-new-q4\\strata.exe",
+  "log": "E:\\Models\\qwen4-serve-8092.log",
+  "env": {
+    "STRATA_HIPBLASLT_TUNING": "E:\\Strata\\q4lite-rdna3\\tuning\\gfx1100-hipblaslt-100401.txt",
+    "STRATA_PROMPT_COMPRESS": "0",
+    "STRATA_SELECT_FORCE11": "1",
+    "STRATA_QSA_ROWS": "1"
+  },
+  "args": [
+    "--pack",
+    "D:\\Models\\qwen4\\pack-trunk40",
+    "--native",
+    "D:\\Models\\qwen4\\trunk40.gguf",
+    "--native-dense-gguf",
+    "D:\\Models\\qwen4\\trunk40.gguf",
+    "--ple-gguf",
+    "D:\\Models\\qwen4\\Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+    "--ple-io",
+    "mmap",
+    "--expert-profile",
+    "D:\\Models\\qwen4\\expert-profile-q4.bin",
+    "--expert-cache",
+    "auto",
+    "--prefill",
+    "8192",
+    "--max-context",
+    "131072",
+    "--kv",
+    "int8",
+    "--kv-resident",
+    "20480",
+    "--mtp",
+    "D:\\Models\\qwen4\\mtp\\rt",
+    "--spec",
+    "4",
+    "--spec-min-p",
+    "0.5",
+    "--vram-reserve-mib",
+    "512"
+  ],
+  "backend": "hip",
+  "tokenizer": "D:\\Models\\qwen4\\pack-trunk40\\tokenizer",
+  "host": "0.0.0.0",
+  "lib_dirs": [
+    "E:\\Strata\\q4lite-rdna3"
+  ],
+  "api_key": "sk-strata-17b05003e4c84f1e9d91e747",
+  "allowed_hosts": [
+    "192.168.31.153",
+    "127.0.0.1",
+    "localhost"
+  ],
+  "sampling": {
+    "presence_penalty": 0
+  }
+}
