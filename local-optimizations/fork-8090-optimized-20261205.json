@@ -1,7 +1,7 @@
 {
   "args": [
     "--expert-profile",
-    "E:\\Models\\ablit-profile.bin",
+    "<PATH>\\ablit-profile.bin",
     "--expert-cache",
     "auto",
     "--spec",
@@ -31,9 +31,9 @@
     "--conversation-cache-slots",
     "2",
     "--pack",
-    "E:\\Models\\packs\\qwen38fn-ablit-v31",
+    "<PATH>\\packs\\qwen38fn-ablit-v31",
     "--native",
-    "D:\\Models\\qwen38fn-ablit-v31.gguf",
+    "<PATH>\\qwen38fn-ablit-v31.gguf",
     "--vram-reserve-mib",
     "2048",
     "--adapt-min-gain",
@@ -49,29 +49,29 @@
     "--kv-resident",
     "20480",
     "--mtp",
-    "E:\\Models\\mtp-heretic-rt"
+    "<PATH>\\mtp-heretic-rt"
   ],
   "port": 8090,
   "max_queue": 5,
   "queue_timeout": 270,
-  "cwd": "E:\\Strata\\fork-1010",
+  "cwd": "<PATH>\\fork-1010",
   "model_name": "Qwen3.8-Flash-Next-Ablit-V31",
-  "exe": "E:\\Strata\\fork-1010-fuse\\strata.exe",
-  "log": "E:\\Models\\ablit-serve-8090.log",
+  "exe": "<PATH>\\fork-1010-fuse\\strata.exe",
+  "log": "<PATH>\\ablit-serve-8090.log",
   "env": {
     "STRATA_TSUM": "1",
     "STRATA_RDNA_Q6K": "1",
     "STRATA_HIPBLASLT_TABLE": "on",
-    "HIPBLASLT_TENSILE_LIBPATH": "E:\\Strata\\fork-1010\\hipblaslt\\library\\gfx1100",
+    "HIPBLASLT_TENSILE_LIBPATH": "<PATH>\\fork-1010\\hipblaslt\\library\\gfx1100",
     "STRATA_GR_RDNA": "1",
     "STRATA_HIP_WMMA": "1",
     "STRATA_PF_GEMM": "1",
-    "STRATA_HIPBLASLT_TUNING": "E:\\Strata\\fork-1010\\tuning\\gfx1100-hipblaslt-100401.txt",
+    "STRATA_HIPBLASLT_TUNING": "<PATH>\\fork-1010\\tuning\\gfx1100-hipblaslt-100401.txt",
     "STRATA_SELECT_WMMA": "1",
     "STRATA_GDN_CHUNKED": "1",
     "STRATA_ARENA_PIN_GIB": "auto",
     "STRATA_PREFILL_AUTO_MAX": "32768",
-    "ROCBLAS_TENSILE_LIBPATH": "E:\\Strata\\fork-1010\\rocblas\\library",
+    "ROCBLAS_TENSILE_LIBPATH": "<PATH>\\fork-1010\\rocblas\\library",
     "STRATA_RDNA_MMVQ_WAVE": "3",
     "STRATA_WAIT_FUSE": "1",
     "STRATA_PREFILL_CPU_SHARE_MAX": "6144",
@@ -112,10 +112,10 @@
     "STRATA_PF_FUSED": "1"
   },
   "backend": "hip",
-  "tokenizer": "E:\\Models\\packs\\qwen38fn-ablit-v31\\tokenizer",
+  "tokenizer": "<PATH>\\packs\\qwen38fn-ablit-v31\\tokenizer",
   "host": "0.0.0.0",
   "lib_dirs": [
-    "E:\\Strata\\fork-1010"
+    "<PATH>\\fork-1010"
   ],
   "api_key": "sk-strata-17b05003e4c84f1e9d91e747",
   "allowed_hosts": [
@@ -128,9 +128,9 @@
     "presence_penalty": 0
   },
   "vision": {
-    "exe": "E:\\Strata\\vision-065\\strata-vision.exe",
-    "mmproj": "D:\\Strata-data-v31\\models\\mmproj-Qwen3.8-Flash-Next-BF16.gguf",
-    "model": "D:\\Models\\qwen38fn-ablit-v31.gguf",
+    "exe": "<PATH>\\vision-065\\strata-vision.exe",
+    "mmproj": "<PATH>\\models\\mmproj-Qwen3.8-Flash-Next-BF16.gguf",
+    "model": "<PATH>\\qwen38fn-ablit-v31.gguf",
     "gpu": false,
     "max_tokens": 300
   }
