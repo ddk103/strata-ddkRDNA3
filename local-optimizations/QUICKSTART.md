@@ -32,6 +32,23 @@ lib dirs and the `env` tuning tables) and prints one line per path:
 Exit code 0 means the config can start. The engine only ever names the first file it cannot
 open; this names all of them.
 
+
+## Building: one dependency the source tree does not carry
+
+`CMakeLists.txt` needs a llama.cpp / `ggml` tree. Either let it fetch one (needs GitHub access), or
+point it at a checkout you already have:
+
+```powershell
+cmake -S engine -B build-hip -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF `
+  -DCMAKE_HIP_ARCHITECTURES=gfx1100 `
+  -DSTRATA_GGML_DIR=<path to a llama.cpp checkout that has ggml/>
+```
+
+Verified 2026-12-10: this tree configures in about 10 s with ROCm 7.x `clang++`, Ninja and MSVC
+2022+ on PATH. Without `STRATA_GGML_DIR` and without GitHub access, configure stops at
+`CMake step for strata_llamacpp failed` - that is the dependency, not a missing source file.
+
 ## Minimum steps
 
 1. Build the engine (see [RUNBOOK-ENGINE.md](RUNBOOK-ENGINE.md) and `build-rdna3-optimized.cmd`).
