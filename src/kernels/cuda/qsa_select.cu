@@ -482,6 +482,7 @@ __global__ void __launch_bounds__(128) block_scores_wmma_kernel(const float* __r
 
 // the WMMA kernel needs gfx12 (gfx1200/gfx1201) or gfx11 (gfx110x/gfx115x: the other fragment layout) code objects
 bool sel_gfx12_device() {
+    if (std::getenv("STRATA_SELECT_FORCE11") != nullptr) return false;   // [local] force the gfx1100 WMMA arm
     static int ok[64] = {};   // per device: 0 unknown, 1 yes, 2 no
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }

@@ -10,6 +10,26 @@ work behind them.
 
 ---
 
+## Where the gfx1100 work lives
+
+Everything this fork adds is under [`local-optimizations/`](local-optimizations/README.md), with the
+measurements, the production run config and the "what did not help" list:
+
+| file | what it covers |
+| --- | --- |
+| [README.md](local-optimizations/README.md) | the engine changes, build, runtime settings |
+| [BINARY.md](local-optimizations/BINARY.md) | the prebuilt binary and its SHA-256 |
+| [IGPU-DISPLAY.md](local-optimizations/IGPU-DISPLAY.md) | drive the display from the iGPU: +9 % decode |
+| [KERNEL-OPT-PLAN.md](local-optimizations/KERNEL-OPT-PLAN.md) | the kernel experiments that led here |
+| [RUNBOOK-ENGINE.md](local-optimizations/RUNBOOK-ENGINE.md) | deploy and roll back |
+| [gfx1100/configs/](gfx1100/configs) | run configs to copy |
+
+**Before you run anything:** the configs and scripts under `local-optimizations/` and
+`gfx1100/configs/` carry the absolute Windows paths of the machine they were measured on
+(`E:\Models\...`, `D:\Models\...`, `E:\Strata\...`). Point them at your own model, pack and
+engine paths first — otherwise the engine stops with a missing-file error, which is the "missing
+files" people run into.
+
 ## Why this fork exists
 
 gfx1100 is in an awkward spot inside Strata. The 21-entry default switch table in
