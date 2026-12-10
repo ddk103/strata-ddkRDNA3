@@ -1,39 +1,39 @@
 {
-    "exe":  "<PATH>\\src\\PolyStrata\\engine-poly\\strata-poly.exe",
-    "args":  [
-                 "--model",
-                 "<PATH>\\glm-maya\\glm-maya-q2k.gguf",
-                 "--max-context",
-                 "65536",
-                 "--expert-profile",
-                 "<PATH>\\src\\PolyStrata-data\\packs\\glm-3.0bit\\expert-profile.txt",
-                 "--draft-model",
-                 "<PATH>\\src\\PolyStrata-data\\mtp\\glm-5.3-flash\\draft-block.gguf",
-                 "--conversation-cache-mib",
-                 "auto",
-                 "--kv-whole",
-                 "--lock-experts",
-                 "--expert-swaps",
-                 "32"
-             ],
-    "cwd":  "<PATH>\\src\\PolyStrata",
-    "tokenizer":  "<PATH>\\src\\PolyStrata-data\\packs\\glm-3.0bit\\tokenizer",
-    "model_name":  "glm-5.3-flash-mayaq2k",
-    "display_name":  "GLM 5.3 Flash 3.0BIT",
-    "log":  "<PATH>\\src\\PolyStrata\\sq-final.log",
-    "lib_dirs":  [
-                     "<PATH>\\src\\PolyStrata\\.rocm-win\\Lib\\site-packages\\_rocm_sdk_devel\\bin"
-                 ],
-    "port":  8094,
-    "gpu":  0,
-    "gpus_asked":  true,
-    "backend":  "hip",
-    "open_browser":  false,
-    "sampling":  {
-                     "presence_penalty":  0
-                 },
-    "env":  {
-                "ROCBLAS_TENSILE_LIBPATH":  "<PATH>\\src\\PolyStrata\\.rocm-win\\Lib\\site-packages\\_rocm_sdk_devel\\bin\\rocblas\\library",
-                "HIP_VISIBLE_DEVICES":  "1"
-            }
+  "exe": "<ENGINE_DIR>\\strata-poly.exe",
+  "args": [
+    "--model",
+    "<MODEL_DIR>\\glm-maya-q2k.gguf",
+    "--max-context",
+    "65536",
+    "--expert-profile",
+    "<PACK_DIR>\\glm-3.0bit\\expert-profile.txt",
+    "--draft-model",
+    "<MODEL_DIR>\\draft-block.gguf",
+    "--conversation-cache-mib",
+    "auto",
+    "--kv-whole",
+    "--lock-experts",
+    "--expert-swaps",
+    "<PATH>\\32"
+  ],
+  "cwd": "<PATH>\\PolyStrata",
+  "tokenizer": "<PACK_DIR>\\glm-3.0bit\\tokenizer",
+  "model_name": "glm-5.3-flash-mayaq2k",
+  "display_name": "GLM 5.3 Flash 3.0BIT",
+  "log": "<LOG_DIR>\\sq-final.log",
+  "lib_dirs": [
+    "<PATH>\\bin"
+  ],
+  "port": 8094,
+  "gpu": 0,
+  "gpus_asked": true,
+  "backend": "hip",
+  "open_browser": false,
+  "sampling": {
+    "presence_penalty": 0
+  },
+  "env": {
+    "ROCBLAS_TENSILE_LIBPATH": "<PATH>\\library",
+    "HIP_VISIBLE_DEVICES": "<PATH>\\1"
+  }
 }
