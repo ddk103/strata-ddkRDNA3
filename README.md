@@ -23,6 +23,7 @@ measurements, the production run config and the "what did not help" list:
 | [KERNEL-OPT-PLAN.md](local-optimizations/KERNEL-OPT-PLAN.md) | the kernel experiments that led here |
 | [RUNBOOK-ENGINE.md](local-optimizations/RUNBOOK-ENGINE.md) | deploy and roll back |
 | [gfx1100/configs/](gfx1100/configs) | run configs to copy |
+| [check-config.ps1](local-optimizations/check-config.ps1) | name every missing path in a run config before starting |
 
 **Before you run anything:** the configs and scripts under `local-optimizations/` and
 `gfx1100/configs/` carry the absolute Windows paths of the machine they were measured on

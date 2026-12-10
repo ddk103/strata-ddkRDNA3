@@ -14,6 +14,24 @@ because the published configs carry the absolute paths of the machine they were 
 | `<PROFILE_FILE>` | the expert profile `.bin` you trained, if you use one |
 | `<LOG_DIR>` | any writable directory for the engine log |
 
+## Step 0 - let the checker name what is missing
+
+```powershell
+.\check-config.ps1 -Config ..\gfx1100\configs\fork-8090.example.json
+```
+
+It reads the config, validates **every** path in it (engine, pack, model, MTP, profile, log,
+lib dirs and the `env` tuning tables) and prints one line per path:
+
+| state | meaning |
+| --- | --- |
+| `OK` | the path resolves |
+| `PLACE` | still a `<PLACEHOLDER>` from the example file - replace it |
+| `MISS` | does not exist on this machine - the engine would stop here |
+
+Exit code 0 means the config can start. The engine only ever names the first file it cannot
+open; this names all of them.
+
 ## Minimum steps
 
 1. Build the engine (see [RUNBOOK-ENGINE.md](RUNBOOK-ENGINE.md) and `build-rdna3-optimized.cmd`).
